@@ -18,15 +18,17 @@ app.get("/", (req, res) => {
 
 app.post("/ask", async (req, res) => {
   try {
-    let body = req.body;
+    
+let body = req.body;
 
-    if (typeof body === "string") {
-      try {
-        body = JSON.parse(body);
-      } catch {
-        body = {};
-      }
-    }
+for (let i = 0; i < 3 && typeof body === "string"; i++) {
+  try {
+    body = JSON.parse(body);
+  } catch {
+    break;
+  }
+}
+    
 
     console.log("Incoming message:", JSON.stringify(body));
 
