@@ -1,73 +1,94 @@
 
 
 const express = require("express");
-const OpenAI = require("openai");
+const { GoogleGenAI } = require("@google/genai");
 
 const app = express();
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-const client = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY
+const ai = new GoogleGenAI({
+  apiKey: process.env.GEMINI_API_KEY
 });
 
 app.get("/", (req, res) => {
   res.send("Jarvis is online!");
 });
 
+function getQuestion(body) {
+  for (let i = 0; i < 5; i++) {
+    if (typeof body === "string") {
+      try {
+        body = JSON.parse(body);
+        continue;
+      } catch {
+        return body.trim();
+      }
+    }
+
+    if (body && typeof body === "object") {
+      const direct =
+        body.message ||
+        body.input ||
+        body.question ||
+        body.content;
+
+      if (typeof direct === "string" && direct.trim()) {
+        return direct.trim();
+      }
+
+      let found = false;
+
+      for (const [key, value] of Object.entries(body)) {
+        try {
+          const parsedKey = JSON.parse(key);
+          if (parsedKey && typeof parsedKey === "object") {
+            body = parsedKey;
+            found = true;
+            break;
+          }
+        } catch {}
+
+        if (typeof value === "string" && value.trim()) {
+          try {
+            body = JSON.parse(value);
+            found = true;
+            break;
+          } catch {
+            return value.trim();
+          }
+        }
+      }
+
+      if (found) continue;
+    }
+
+    return "";
+  }
+
+  return "";
+}
+
 app.post("/ask", async (req, res) => {
   try {
-    
-let body = req.body;
+    const question = getQuestion(req.body);
 
-for (let i = 0; i < 3 && typeof body === "string"; i++) {
-  try {
-    body = JSON.parse(body);
-  } catch {
-    break;
-  }
-}
-    
+    console.log("Question:", question);
 
-    console.log("Incoming message:", JSON.stringify(body));
-
-    let question =
-  body?.message ||
-  body?.input ||
-  body?.question ||
-  "";
-
-if (!question && body && typeof body === "object") {
-  for (const key of Object.keys(body)) {
-    try {
-      const parsed = JSON.parse(key);
-
-      question =
-        parsed.message ||
-        parsed.input ||
-        parsed.question ||
-        "";
-
-      if (question) break;
-    } catch (e) {}
-  }
-}
-
-    if (typeof question !== "string" || !question.trim()) {
+    if (!question) {
       return res.status(400).json({
-        error: "Message is empty",
-        received: body
+        error: "Message is empty"
       });
     }
 
-    const response = await client.responses.create({
-      model: "gpt-4.1-mini",
-      input: question.trim()
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: question
     });
 
     res.json({
-      reply: response.output_text
+      reply: response.text || "Jarvis could not generate a reply."
     });
 
   } catch (error) {
@@ -82,5 +103,4 @@ if (!question && body && typeof body === "object") {
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, () => {
-  console.log("Jarvis is running!");
-});
+
