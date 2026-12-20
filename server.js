@@ -32,11 +32,27 @@ for (let i = 0; i < 3 && typeof body === "string"; i++) {
 
     console.log("Incoming message:", JSON.stringify(body));
 
-    const question =
-      body?.message ||
-      body?.input ||
-      body?.question ||
-      "";
+    let question =
+  body?.message ||
+  body?.input ||
+  body?.question ||
+  "";
+
+if (!question && body && typeof body === "object") {
+  for (const key of Object.keys(body)) {
+    try {
+      const parsed = JSON.parse(key);
+
+      question =
+        parsed.message ||
+        parsed.input ||
+        parsed.question ||
+        "";
+
+      if (question) break;
+    } catch (e) {}
+  }
+}
 
     if (typeof question !== "string" || !question.trim()) {
       return res.status(400).json({
